@@ -135,6 +135,7 @@ end
 
 # Keep these cases in sync with `select_launch`. Explicit singleton arguments let
 # the trim verifier resolve every callee, even when the selected mode varies at runtime.
+# Backends overriding `select_launch` must not return other modes.
 # This can infer four launch chains per kernel, so runtime compilation keeps its barrier.
 function launch_static(obj, launch, ndrange, workgroupsize, iterspace, args::Tuple)
     T = narrow_index_type(backend(obj))

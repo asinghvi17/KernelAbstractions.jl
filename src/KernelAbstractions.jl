@@ -9,6 +9,7 @@ export synchronize, get_backend, allocate
 export foreach_index
 
 import PrecompileTools
+import GPUCompiler
 
 import Atomix: @atomic, @atomicswap, @atomicreplace
 

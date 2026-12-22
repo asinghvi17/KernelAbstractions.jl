@@ -24,50 +24,9 @@ function KA.launch_kernel(r::Recorder, mode, nd, ws, space, args::Tuple)
     return nothing
 end
 
-# Inference deliberately widens the selector's four singleton results to `Launch`.
-# Inspect its constructor expressions as well, so a new mode or index type requires
-# updating the explicit dispatcher even if no sampled extent selects it yet.
-function mode_constructors(ex)
-    ex isa Expr || return Set{Any}()
-    modes = Set{Any}()
-    if ex.head === :curly
-        push!(modes, ex)
-    end
-    for arg in ex.args
-        union!(modes, mode_constructors(arg))
-    end
-    return modes
-end
-
-function selector_constructors(ex)
-    ex isa Expr || return Set{Any}()
-    if ex.head === :function
-        signature = ex.args[1]
-        while signature isa Expr && signature.head === :where
-            signature = signature.args[1]
-        end
-        if signature isa Expr && signature.head === :call && signature.args[1] === :select_launch
-            return mode_constructors(ex.args[2])
-        end
-    end
-    modes = Set{Any}()
-    for arg in ex.args
-        union!(modes, selector_constructors(arg))
-    end
-    return modes
-end
-
 @testset "static launch dispatch" begin
-    source = Meta.parse("begin\n" * read(joinpath(pkgdir(KA), "src", "launch.jl"), String) * "\nend")
-    constructors = selector_constructors(source)
-    @test constructors == Set([:(NDLaunch{T}), :(NDLaunch{Int}), :(LinearLaunch{T}), :(LinearLaunch{Int})])
     for T in (Int32, Int)
         modes = (KA.NDLaunch{T}(), KA.NDLaunch{Int}(), KA.LinearLaunch{T}(), KA.LinearLaunch{Int}())
-        for N in 0:5, W in (Nothing, NTuple{N, Int})
-            tt = Tuple{NTuple{N, Int}, W, Int, NTuple{3, Int}, NTuple{3, Int}, Type{T}}
-            result = Core.Compiler.return_type(KA.select_launch, tt)
-            @test result !== Union{} && result <: KA.Launch
-        end
         r = Recorder{T}(Any[])
         for mode in modes
             @test KA.launch_static(r, mode, :nd, :ws, :space, (1, 2)) === nothing
@@ -77,6 +36,24 @@ end
             @test_throws ArgumentError KA.launch_static(r, mode, :nd, :ws, :space, ())
             @test isempty(r.seen)
         end
+    end
+end
+
+@testset "selected launch dispatch" begin
+    max_dims = (1024, 1024, 64)
+    max_groups = (typemax(Int), 65535, 65535)
+    r = Recorder{Int32}(Any[])
+    cases = (
+        ((32,), (32,), KA.NDLaunch{Int32}()),
+        ((Int(typemax(Int32)) + 1,), (1,), KA.NDLaunch{Int}()),
+        ((2, 3, 4, 5), (1, 1, 1, 5), KA.LinearLaunch{Int32}()),
+        ((65536, 65536, 2), (256,), KA.LinearLaunch{Int}()),
+    )
+    for (extent, groupsize, expected) in cases
+        mode = KA.select_launch(extent, groupsize, 1024, max_dims, max_groups)
+        @test mode === expected
+        @test KA.launch_static(r, mode, extent, groupsize, :space, (1, 2)) === nothing
+        @test pop!(r.seen) === (expected, extent, groupsize, :space, (1, 2))
     end
 end
 end

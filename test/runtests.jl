@@ -1,10 +1,10 @@
 using KernelAbstractions
 using Random
 using Test
-include("static_launch.jl")
 import GPUToolbox
 
 include("quality_assurance.jl")
+include("static_launch.jl")
 include("linenumbers.jl")
 include("coverage.jl")
 include("testsuite.jl")

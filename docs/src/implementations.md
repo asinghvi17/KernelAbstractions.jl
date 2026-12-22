@@ -133,3 +133,13 @@ This lets `juliac --trim=safe` follow the launch path for varying launch sizes.
 Applications must provide prebuilt kernels; this does not make runtime kernel
 compilation compatible with trimming. GPUCompiler releases without that policy
 retain the existing inference barriers, as does the default `true` setting.
+
+To enable this with a GPUCompiler version that provides the policy, set the
+`runtime_codegen` preference in the active project's `LocalPreferences.toml`:
+
+```toml
+[GPUCompiler]
+runtime_codegen = false
+```
+
+Restart Julia after changing the preference.
