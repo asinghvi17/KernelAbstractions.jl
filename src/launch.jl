@@ -6,6 +6,16 @@
 # functions below can specialize on it.
 ###
 
+import GPUCompiler
+
+# Older GPUCompiler releases always support runtime compilation. Share its policy
+# when available, so applications shipping prebuilt kernels can trim the launch path.
+const RUNTIME_CODEGEN = if isdefined(GPUCompiler, :RUNTIME_CODEGEN)
+    GPUCompiler.RUNTIME_CODEGEN
+else
+    true
+end
+
 """
     LinearLaunch{T}()
 
@@ -145,7 +155,11 @@ fold_threshold(backend) = 64
 # hidden from inference. The backends' packages precompile launches, and code that depends on
 # a hook's generic method is invalidated when the extension that adds the backend's method
 # is loaded.
-tuning(hook, backend) = Base.inferencebarrier(hook)(backend)::tuning_type(hook)
+@static if RUNTIME_CODEGEN
+    tuning(hook, backend) = Base.inferencebarrier(hook)(backend)::tuning_type(hook)
+else
+    tuning(hook::H, backend) where {H} = hook(backend)::tuning_type(hook)
+end
 tuning_type(::typeof(fold_threshold)) = Int
 
 # arithmetic on the extents of an iteration space, which has to fit an `Int`

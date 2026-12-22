@@ -124,7 +124,29 @@ function launch_tuple(obj::Kernel, args::Tuple; ndrange = nothing, workgroupsize
     else
         # the other modes are rare: hide the callee from inference, so that it doesn't
         # analyze the whole launch chain for each of them when compiling every kernel
-        Base.inferencebarrier(launch_kernel)(obj, launch, ndrange, workgroupsize, iterspace, args)
+        @static if RUNTIME_CODEGEN
+            Base.inferencebarrier(launch_kernel)(obj, launch, ndrange, workgroupsize, iterspace, args)
+        else
+            launch_static(obj, launch, ndrange, workgroupsize, iterspace, args)
+        end
+    end
+    return nothing
+end
+
+# Keep these cases in sync with `select_launch`. Explicit singleton arguments let
+# the trim verifier resolve every callee, even when the selected mode varies at runtime.
+function launch_static(obj, launch, ndrange, workgroupsize, iterspace, args::Tuple)
+    T = narrow_index_type(backend(obj))
+    if launch === NDLaunch{T}()
+        launch_kernel(obj, NDLaunch{T}(), ndrange, workgroupsize, iterspace, args)
+    elseif launch === NDLaunch{Int}()
+        launch_kernel(obj, NDLaunch{Int}(), ndrange, workgroupsize, iterspace, args)
+    elseif launch === LinearLaunch{T}()
+        launch_kernel(obj, LinearLaunch{T}(), ndrange, workgroupsize, iterspace, args)
+    elseif launch === LinearLaunch{Int}()
+        launch_kernel(obj, LinearLaunch{Int}(), ndrange, workgroupsize, iterspace, args)
+    else
+        throw(ArgumentError("Unsupported kernel launch mode: $(typeof(launch))"))
     end
     return nothing
 end

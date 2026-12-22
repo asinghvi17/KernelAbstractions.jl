@@ -124,3 +124,12 @@ Packages with an `Adapt` rule for `CompilerMetadata` **must** preserve its `laun
 passing `launch = KernelAbstractions.__launch(ctx)` to the constructor. Otherwise the
 kernel computes its indices as if it had been launched on a 1-D grid, which gives wrong
 results for a kernel launched with an `NDLaunch`.
+
+## Applications with prebuilt kernels
+
+When GPUCompiler provides `RUNTIME_CODEGEN` and it is `false`, KernelAbstractions
+uses statically resolvable launch dispatch and specializes backend tuning hooks.
+This lets `juliac --trim=safe` follow the launch path for varying launch sizes.
+Applications must provide prebuilt kernels; this does not make runtime kernel
+compilation compatible with trimming. GPUCompiler releases without that policy
+retain the existing inference barriers, as does the default `true` setting.
