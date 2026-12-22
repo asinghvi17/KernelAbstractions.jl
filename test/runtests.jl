@@ -24,7 +24,7 @@ end
 
 @testset "Precompilation" begin
     # without it, the first kernel launch on the CPU back-end takes many seconds
-    workloads = Base.JLOptions().use_compiled_modules == 1 &&
+    workloads = KernelAbstractions.RUNTIME_CODEGEN && Base.JLOptions().use_compiled_modules == 1 &&
         KernelAbstractions.PrecompileTools.workload_enabled(KernelAbstractions)
     @test KernelAbstractions.precompiled_launch[] skip = !workloads
 end

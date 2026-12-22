@@ -135,6 +135,7 @@ end
 
 # Keep these cases in sync with `select_launch`. Explicit singleton arguments let
 # the trim verifier resolve every callee, even when the selected mode varies at runtime.
+# This can infer four launch chains per kernel, so runtime compilation keeps its barrier.
 function launch_static(obj, launch, ndrange, workgroupsize, iterspace, args::Tuple)
     T = narrow_index_type(backend(obj))
     if launch === NDLaunch{T}()
@@ -146,7 +147,7 @@ function launch_static(obj, launch, ndrange, workgroupsize, iterspace, args::Tup
     elseif launch === LinearLaunch{Int}()
         launch_kernel(obj, LinearLaunch{Int}(), ndrange, workgroupsize, iterspace, args)
     else
-        throw(ArgumentError("Unsupported kernel launch mode: $(typeof(launch))"))
+        throw(ArgumentError("Unsupported kernel launch mode"))
     end
     return nothing
 end

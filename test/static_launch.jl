@@ -6,9 +6,13 @@ using KernelAbstractions
 using Test
 const KA = KernelAbstractions
 
-@test KA.RUNTIME_CODEGEN == (isdefined(KA.GPUCompiler, :RUNTIME_CODEGEN) ? KA.GPUCompiler.RUNTIME_CODEGEN : true)
-@test KA.tuning(KA.fold_threshold, nothing) == 64
-@test occursin("inferencebarrier", string(only(code_lowered(KA.tuning, Tuple{typeof(KA.fold_threshold), Nothing})))) == KA.RUNTIME_CODEGEN
+@testset "runtime code generation policy" begin
+    @test KA.RUNTIME_CODEGEN == (isdefined(KA.GPUCompiler, :RUNTIME_CODEGEN) ? KA.GPUCompiler.RUNTIME_CODEGEN : true)
+    @test KA.tuning(KA.fold_threshold, nothing) == 64
+    ir = only(code_lowered(KA.tuning, Tuple{typeof(KA.fold_threshold), Nothing}))
+    @test occursin("inferencebarrier", string(ir)) == KA.RUNTIME_CODEGEN
+    @test KA.RUNTIME_CODEGEN || !KA.precompiled_launch[]
+end
 
 struct Recorder{T}
     seen::Vector{Any}
@@ -35,20 +39,34 @@ function mode_constructors(ex)
     return modes
 end
 
+function selector_constructors(ex)
+    ex isa Expr || return Set{Any}()
+    if ex.head === :function
+        signature = ex.args[1]
+        while signature isa Expr && signature.head === :where
+            signature = signature.args[1]
+        end
+        if signature isa Expr && signature.head === :call && signature.args[1] === :select_launch
+            return mode_constructors(ex.args[2])
+        end
+    end
+    modes = Set{Any}()
+    for arg in ex.args
+        union!(modes, selector_constructors(arg))
+    end
+    return modes
+end
+
 @testset "static launch dispatch" begin
     source = Meta.parse("begin\n" * read(joinpath(pkgdir(KA), "src", "launch.jl"), String) * "\nend")
-    selectors = filter(source.args) do ex
-        ex isa Expr && ex.head === :function && startswith(string(ex.args[1]), "select_launch(")
-    end
-    @test length(selectors) == 1
-    constructors = mode_constructors(last(selectors).args[2])
+    constructors = selector_constructors(source)
     @test constructors == Set([:(NDLaunch{T}), :(NDLaunch{Int}), :(LinearLaunch{T}), :(LinearLaunch{Int})])
     for T in (Int32, Int)
         modes = (KA.NDLaunch{T}(), KA.NDLaunch{Int}(), KA.LinearLaunch{T}(), KA.LinearLaunch{Int}())
         for N in 0:5, W in (Nothing, NTuple{N, Int})
             tt = Tuple{NTuple{N, Int}, W, Int, NTuple{3, Int}, NTuple{3, Int}, Type{T}}
             result = Core.Compiler.return_type(KA.select_launch, tt)
-            @test result <: KA.Launch
+            @test result !== Union{} && result <: KA.Launch
         end
         r = Recorder{T}(Any[])
         for mode in modes

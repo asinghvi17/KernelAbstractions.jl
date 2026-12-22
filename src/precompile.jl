@@ -12,7 +12,7 @@ end
 const precompiled_launch = Ref(false)
 
 PrecompileTools.@setup_workload begin
-    if POCL.nanoOpenCL.pocl_standalone_jll.is_available() &&
+    if RUNTIME_CODEGEN && POCL.nanoOpenCL.pocl_standalone_jll.is_available() &&
             POCL.SPIRV_LLVM_Backend_jll.is_available() && POCL.SPIRV_Tools_jll.is_available()
         try
             # keep PoCL's kernel cache out of the user's cache directory, and don't have it

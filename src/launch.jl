@@ -152,7 +152,8 @@ tuned without releasing them. Look it up with `tuning`.
 fold_threshold(backend) = 64
 
 # Values tuned per backend, like `fold_threshold`, are looked up with `tuning(hook, backend)`,
-# hidden from inference. The backends' packages precompile launches, and code that depends on
+# hidden from inference when runtime compilation is enabled. Backends precompile launches,
+# and code that depends on
 # a hook's generic method is invalidated when the extension that adds the backend's method
 # is loaded.
 @static if RUNTIME_CODEGEN
